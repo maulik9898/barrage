@@ -1,4 +1,4 @@
-import { Content } from "../deluge";
+export { getFileMap } from "../client/tree";
 
 export function humanFileSize(bytes: number, si = false, dp = 1) {
   const thresh = si ? 1000 : 1024;
@@ -76,26 +76,3 @@ export class Queue<T> implements IQueue<T> {
   }
 }
 
-export const getFileMap = (
-  content: Record<string, Content>,
-  priority?: number
-) => {
-  const queue = new Queue<Record<string, Content>>();
-  const fileMap: Record<number, number> = {};
-  queue.enqueue(content);
-  while (queue.size()) {
-    const data = queue.dequeue()!;
-    Object.entries(data).forEach(([n, c]) => {
-      if (c.type === "file") {
-        fileMap[c.index!] = priority === undefined ? c.priority : priority;
-      } else {
-        queue.enqueue(c.contents!);
-      }
-    });
-  }
-  return fileMap;
-};
-
-// Or
-export const removeNullUndefined = (obj: any) =>
-  Object.fromEntries(Object.entries(obj).filter(([_, v]) => v != null));

@@ -1,24 +1,10 @@
-import { z } from "zod";
-import client from "../deluge";
-import { publicProcedure, router } from "../trpc";
+import { router } from "../trpc";
 import { auth } from "./auth";
-import { deluge } from "./deluge";
+import { torrent } from "./torrent";
 
 export const appRouter = router({
-  hello: publicProcedure
-    .input(
-      z.object({
-        text: z.string().nullish(),
-      })
-    )
-    .query(async ({ input }) => {
-      const a = await client.getAllData();
-      return {
-        a,
-      };
-    }),
   auth: auth,
-  deluge: deluge
+  torrent: torrent,
 });
 
 // export type definition of API

@@ -1,6 +1,7 @@
 import { Accordion, Box, Center, Select, Text } from "@mantine/core";
-import { Content } from "../deluge";
-import { getFileMap } from "../utils/helper";
+import { Content } from "../client/types";
+import useClientInfo from "../utils/useClientInfo";
+import { getFileMap } from "../client/tree";
 
 const Directory = ({
   name,
@@ -11,6 +12,10 @@ const Directory = ({
   content: Content;
   onChange: (data: Record<number, number>) => void;
 }) => {
+  const clientInfo = useClientInfo();
+  const priorityValues = (clientInfo.data?.capabilities.filePriorities ?? []).map(
+    (p) => p.value.toString()
+  );
   const setDirPriority = (priority: number) => {
     const fileMap = getFileMap(content.contents!, priority);
     onChange(fileMap);
@@ -28,7 +33,7 @@ const Directory = ({
       <Select
         ml={"md"}
         withinPortal
-        value={content.priority.toString()}
+        value={content.priority >= 0 ? content.priority.toString() : null}
         onChange={(e) => {
           if (e) {
             setDirPriority(parseInt(e));
@@ -45,7 +50,7 @@ const Directory = ({
             display: "none",
           },
         })}
-        data={["0", "1", "4", "5", "7"]}
+        data={priorityValues}
       />
       <Accordion.Control>
         <Center inline>

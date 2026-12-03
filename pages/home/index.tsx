@@ -10,7 +10,7 @@ import {
 } from "@tanstack/react-table";
 import useTorrentStore from "../../stores/useTorrentStore";
 import { useEffect, useMemo, useState } from "react";
-import { NormalizedTorrent } from "../../deluge";
+import { NormalizedTorrent } from "../../client/types";
 import { trpc } from "../../utils/trpc";
 import MemoizedNavBar from "../../components/NavBar";
 import useTableStore from "../../stores/useTableStore";

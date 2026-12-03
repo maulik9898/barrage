@@ -4,7 +4,7 @@
 
 > Introducing Barrage
 >
-> Minimal Deluge WebUI with full mobile support
+> Minimal Deluge and qBittorrent WebUI with full mobile support
 
 
 &nbsp;
@@ -54,7 +54,9 @@
 
 ## Deploy
 
-You can deploy barrage with docker.
+You can deploy barrage with docker. Barrage talks to one torrent client per deployment, chosen with `TORRENT_CLIENT`.
+
+Deluge (the default):
 
 ```
 docker run --name barrage \
@@ -67,14 +69,42 @@ docker run --name barrage \
 
 ```
 
+qBittorrent:
+
+```
+docker run --name barrage \
+  -p 3000:3000 \
+  -e NEXTAUTH_SECRET=secret \
+  -e TORRENT_CLIENT=qbittorrent \
+  -e QBITTORRENT_URL=http://localhost:8080 \
+  -e QBITTORRENT_USERNAME=admin \
+  -e QBITTORRENT_PASSWORD=password \
+  -e BARRAGE_PASSWORD=password \
+  maulik9898/barrage
+
+```
+
 Then you can use the following environment variables to configure Barrage
 
 | Environment | Description |
 | ----------- | ----------- |
 | `NEXTAUTH_SECRET` | Used to encrypt the NextAuth.js JWT |
+| `BARRAGE_PASSWORD` | The password for accessing Barrage |
+| `TORRENT_CLIENT` | `deluge` (default) or `qbittorrent` |
 | `DELUGE_URL` | The Deluge WebUI URL |
 | `DELUGE_PASSWORD` | The password from deluge WebUI |
-| `BARRAGE_PASSWORD` | The password for accessing Barrage |
+| `QBITTORRENT_URL` | The qBittorrent WebUI URL |
+| `QBITTORRENT_USERNAME` | The qBittorrent WebUI username |
+| `QBITTORRENT_PASSWORD` | The qBittorrent WebUI password |
+
+### qBittorrent notes
+
+* qBittorrent 4.x and 5.x are supported.
+* Labels map to qBittorrent **categories**.
+* Options qBittorrent has no per-torrent equivalent for (max connections, upload slots, move completed, remove at ratio, auto managed) are hidden. Sequential download and force start are shown instead.
+* Torrent queue actions need *Torrent Queueing* enabled in qBittorrent's settings; the menu hides them otherwise.
+* Torrents added from a URL are downloaded by Barrage itself, so the URL must be reachable from the Barrage container.
+* If Barrage reaches qBittorrent through a reverse proxy or a hostname qBittorrent doesn't expect, you may need to relax *Host header validation* in qBittorrent's WebUI settings. qBittorrent temporarily bans an IP after repeated failed logins, so double-check the credentials.
 
 
 You can quickly create a good value of NEXTAUTH_SECRET on the command line via this openssl command.
@@ -89,4 +119,4 @@ openssl rand -base64 32
 
 ## Acknowledgments
 
-Thanks to [@scttcper](https://github.com/scttcper) for [Deluge api wrapper](https://github.com/scttcper/deluge).
+Thanks to [@scttcper](https://github.com/scttcper) for the [Deluge](https://github.com/scttcper/deluge) and [qBittorrent](https://github.com/scttcper/qbittorrent) api wrappers.

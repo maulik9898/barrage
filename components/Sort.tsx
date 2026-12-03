@@ -6,7 +6,7 @@ import {
 } from "@tabler/icons";
 import { Column, SortDirection, Table } from "@tanstack/react-table";
 import React, { useMemo } from "react";
-import { NormalizedTorrent } from "../deluge/types";
+import { NormalizedTorrent } from "../client/types";
 import useTableStore from "../stores/useTableStore";
 import useTorrentStore from "../stores/useTorrentStore";
 

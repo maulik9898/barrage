@@ -72,7 +72,7 @@ const Statusbar = () => {
               radius={0}
               variant="default"
             >
-              {`${humanFileSize(stats.free_space)}`}
+              {`${humanFileSize(stats.freeSpace)}`}
             </Button>
           </Tooltip>
         </MediaQuery>

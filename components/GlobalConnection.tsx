@@ -21,20 +21,18 @@ import { trpc } from "../utils/trpc";
 const GlobalConnection = () => {
   const stats = useTorrentStore((s) => s.stats);
   const [opened, setOpened] = useState(false);
-  const setGlobalConnection = trpc.deluge.setGlobalConfig.useMutation();
+  const setGlobalConnection = trpc.torrent.setGlobalLimits.useMutation();
   const [numberValue, setNumberValue] = useInputState(
-    stats.max_num_connections
+    stats.maxConnections
   );
 
   useEffect(() => {
-    setNumberValue(stats.max_num_connections);
-  }, [stats.max_num_connections]);
+    setNumberValue(stats.maxConnections);
+  }, [stats.maxConnections]);
 
   const handleItem = (limit: number) => {
     setGlobalConnection.mutate({
-      data: {
-        max_connections_global: limit,
-      },
+      maxConnections: limit,
     });
   };
   return (
@@ -47,7 +45,7 @@ const GlobalConnection = () => {
         <NumberInput
           value={numberValue}
           onChange={setNumberValue}
-          defaultValue={stats.max_num_connections}
+          defaultValue={stats.maxConnections}
           label="Connection Limit"
           min={-1}
         />
@@ -98,9 +96,9 @@ const GlobalConnection = () => {
                 })}
                 variant="default"
               >
-                {`${stats.num_connections} ${
-                  stats.max_num_connections !== -1
-                    ? "(" + stats.max_num_connections + ")"
+                {`${stats.connections} ${
+                  stats.maxConnections !== -1
+                    ? "(" + stats.maxConnections + ")"
                     : ""
                 }`}
               </Button>

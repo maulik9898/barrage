@@ -2,7 +2,7 @@ import {
   Accordion
 } from "@mantine/core";
 import { useMemo } from "react";
-import { Content } from "../deluge";
+import { Content } from "../client/types";
 import Directory from "./Directory";
 import File from "./File";
 

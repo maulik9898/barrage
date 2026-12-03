@@ -1,7 +1,6 @@
 import {
   Button,
   Card,
-  Center,
   Checkbox,
   Flex,
   Grid,
@@ -11,237 +10,195 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useTimeout } from "@mantine/hooks";
-import React, { useEffect, useState } from "react";
-import { ConfigValues, Torrent, TorrentOptions } from "../deluge";
-import useTorrentStore from "../stores/useTorrentStore";
+import React, { useState } from "react";
+import { TorrentOptions } from "../client/types";
 import { trpc } from "../utils/trpc";
-import TorrentOptionForm from "./TorrentOptionForm";
+import useClientInfo from "../utils/useClientInfo";
 
-const v1op = [
-  "max_download_speed",
-  "max_upload_speed",
-  "max_connections",
-  "max_upload_slots",
-  "is_auto_managed",
-  "stop_at_ratio",
-  "stop_ratio",
-  "remove_at_ratio",
+const defaults: TorrentOptions = {
+  downloadLimit: -1,
+  uploadLimit: -1,
+  maxConnections: -1,
+  maxUploadSlots: -1,
+  autoManaged: true,
+  stopAtRatio: false,
+  stopRatio: 0,
+  removeAtRatio: false,
+  prioritizeFirstLast: false,
+  moveCompleted: false,
+  moveCompletedPath: "",
+  superSeeding: false,
+  sequentialDownload: false,
+  forceStart: false,
+};
 
-  "prioritize_first_last",
-  "move_completed",
-  "move_completed_path",
-];
-
-const v2op = [
-  "max_download_speed",
-  "max_upload_speed",
-  "max_connections",
-  "max_upload_slots",
-  "is_auto_managed",
-  "stop_at_ratio",
-  "stop_ratio",
-  "remove_at_ratio",
-  "private",
-  "prioritize_first_last",
-  "move_completed",
-  "move_completed_path",
-  "super_seeding",
-];
-
-const findDiff = (old: Partial<Torrent>, current: Partial<Torrent>) => {
-  let diff: any = {};
-  for (const [key, value] of Object.entries(current)) {
-    if (key === "stop_ratio" || key === "remove_at_ratio") {
-      if (!current.stop_at_ratio) {
-        continue;
-      }
+/** Only the supported options that changed. Dependent fields are skipped when disabled. */
+const findDiff = (
+  old: Partial<TorrentOptions>,
+  current: TorrentOptions,
+  supported: Set<keyof TorrentOptions>
+) => {
+  const diff: Partial<TorrentOptions> = {};
+  for (const key of Object.keys(current) as Array<keyof TorrentOptions>) {
+    if (!supported.has(key)) continue;
+    if ((key === "stopRatio" || key === "removeAtRatio") && !current.stopAtRatio) {
+      continue;
     }
-
-    if (key === "move_completed_path") {
-      if (!current.move_completed) {
-        continue;
-      }
-    }
-
-    if (old[key] !== value) {
-      if (key === "is_auto_managed") {
-        diff["auto_managed"] = value;
-      } else {
-        diff[key] = value;
-      }
+    if (key === "moveCompletedPath" && !current.moveCompleted) continue;
+    if (old[key] !== current[key]) {
+      (diff as any)[key] = current[key];
     }
   }
-
   return diff;
 };
 
-const TorrentOption = ({ id }: { id: string }) => {
-  const v2 = useTorrentStore((s) => s.isv2);
-  const [loading, setLoading] = useState(false);
-  const { start, clear } = useTimeout(() => options.refetch(), 800);
+const LIMIT_FIELDS: Array<[keyof TorrentOptions, string]> = [
+  ["maxConnections", "Max Connection"],
+  ["maxUploadSlots", "Max Upload Slots"],
+  ["downloadLimit", "Max DL Speed (KiB/s)"],
+  ["uploadLimit", "Max UP Speed (KiB/s)"],
+];
 
-  const form = useForm({
-    initialValues: {
-      max_download_speed: -1,
-      max_upload_speed: -1,
-      max_connections: -1,
-      max_upload_slots: -1,
-      is_auto_managed: true,
-      stop_at_ratio: true,
-      stop_ratio: 0,
-      remove_at_ratio: false,
-      prioritize_first_last: false,
-      move_completed: true,
-      move_completed_path: "",
-      super_seeding: false,
-    },
-  });
-  const options = trpc.deluge.getTorrentInfoMin.useQuery(
-    {
-      id: id,
-      options: v2 ? v2op : v1op,
-    },
+const CHECKBOX_FIELDS: Array<[keyof TorrentOptions, string]> = [
+  ["prioritizeFirstLast", "Prioritize First/Last Pieces"],
+  ["sequentialDownload", "Sequential Download"],
+  ["superSeeding", "Super Seed"],
+  ["forceStart", "Force Start"],
+];
+
+const TorrentOption = ({
+  id,
+  embedded = false,
+}: {
+  id: string;
+  /** render without the card wrapper, e.g. inside a modal */
+  embedded?: boolean;
+}) => {
+  const clientInfo = useClientInfo();
+  const supported = new Set(clientInfo.data?.capabilities.torrentOptions ?? []);
+  const [loading, setLoading] = useState(false);
+  const { start } = useTimeout(() => options.refetch(), 800);
+
+  const form = useForm<TorrentOptions>({ initialValues: defaults });
+
+  const options = trpc.torrent.getOptions.useQuery(
+    { id },
     {
       onSuccess(data) {
-        console.log(data);
         setLoading(false);
-        form.setValues({
-          max_download_speed: data.max_download_speed,
-          max_upload_speed: data.max_upload_speed,
-          max_connections: data.max_connections,
-          max_upload_slots: data.max_upload_slots,
-          is_auto_managed: data.is_auto_managed,
-          stop_at_ratio: data.stop_at_ratio,
-          stop_ratio: data.stop_ratio,
-          remove_at_ratio: data.remove_at_ratio,
-          prioritize_first_last: data.prioritize_first_last,
-          move_completed: data.move_completed,
-          move_completed_path: data.move_completed_path,
-          super_seeding: data.super_seeding,
-        });
+        form.setValues({ ...defaults, ...data });
+      },
+      onError() {
+        setLoading(false);
       },
     }
   );
 
-  const setOption = trpc.deluge.setTorrentOption.useMutation({
+  const setOption = trpc.torrent.setOptions.useMutation({
     onSuccess() {
       start();
     },
+    onError() {
+      setLoading(false);
+    },
   });
-  return (
-    <Card shadow={"sm"} radius={"sm"} mt={0} m={"md"} withBorder bg={"dark.9"}>
-      <Flex direction={"column"} gap={"sm"}>
+
+  const limits = LIMIT_FIELDS.filter(([key]) => supported.has(key));
+  const checkboxes = CHECKBOX_FIELDS.filter(([key]) => supported.has(key));
+
+  const content = (
+    <Flex direction={"column"} gap={"sm"}>
+      {limits.length > 0 && (
         <Grid grow mt={"xs"} gutter={"sm"} columns={2}>
-          <Grid.Col span={1}>
-            <NumberInput
-              size="xs"
-              min={-1}
-              label={"Max Connection"}
-              {...form.getInputProps("max_connections")}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <NumberInput
-              size="xs"
-              min={-1}
-              label={"Max Upload Slots"}
-              {...form.getInputProps("max_upload_slots")}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <NumberInput
-              size="xs"
-              min={-1}
-              label={"Max DL Speed"}
-              {...form.getInputProps("max_download_speed")}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <NumberInput
-              size="xs"
-              min={-1}
-              label={"Max UP Speed"}
-              {...form.getInputProps("max_upload_speed")}
-            />
-          </Grid.Col>
+          {limits.map(([key, label]) => (
+            <Grid.Col span={1} key={key}>
+              <NumberInput
+                size="xs"
+                min={-1}
+                label={label}
+                {...form.getInputProps(key)}
+              />
+            </Grid.Col>
+          ))}
         </Grid>
-        <Checkbox
-          mt={"md"}
-          size={"sm"}
-          {...form.getInputProps("move_completed", {
-            type: "checkbox",
-          })}
-          label={"Move Completed"}
-        />
-        <TextInput
-          disabled={!form.values.move_completed}
-          label="Move Completed Location"
-          {...form.getInputProps("move_completed_path")}
-        />
+      )}
+      {supported.has("moveCompleted") && (
+        <>
+          <Checkbox
+            mt={"md"}
+            size={"sm"}
+            {...form.getInputProps("moveCompleted", { type: "checkbox" })}
+            label={"Move Completed"}
+          />
+          <TextInput
+            disabled={!form.values.moveCompleted}
+            label="Move Completed Location"
+            {...form.getInputProps("moveCompletedPath")}
+          />
+        </>
+      )}
+      {supported.has("autoManaged") && (
         <Checkbox
           mt={"sm"}
           label="Auto Managed"
-          {...form.getInputProps("is_auto_managed", {
-            type: "checkbox",
-          })}
+          {...form.getInputProps("autoManaged", { type: "checkbox" })}
         />
+      )}
+      {supported.has("stopAtRatio") && (
         <Group>
           <Checkbox
             mt={"xs"}
             label="Stop Seed at Ratio"
-            {...form.getInputProps("stop_at_ratio", {
-              type: "checkbox",
-            })}
+            {...form.getInputProps("stopAtRatio", { type: "checkbox" })}
           />
           <NumberInput
-            disabled={!form.values.stop_at_ratio}
+            disabled={!form.values.stopAtRatio}
             size="xs"
             w={"80px"}
             ml={"sm"}
             min={0}
-            {...form.getInputProps("stop_ratio")}
+            precision={2}
+            step={0.1}
+            {...form.getInputProps("stopRatio")}
           />
         </Group>
+      )}
+      {supported.has("removeAtRatio") && (
         <Checkbox
           mt={"xs"}
-          disabled={!form.values.stop_at_ratio}
+          disabled={!form.values.stopAtRatio}
           label="Remove at Ratio"
-          {...form.getInputProps("remove_at_ratio", {
-            type: "checkbox",
-          })}
+          {...form.getInputProps("removeAtRatio", { type: "checkbox" })}
         />
-
+      )}
+      {checkboxes.map(([key, label]) => (
         <Checkbox
+          key={key}
           mt={"xs"}
-          label="Prioritize First/Last Pieces"
-          {...form.getInputProps("prioritize_first_last", {
-            type: "checkbox",
-          })}
+          label={label}
+          {...form.getInputProps(key, { type: "checkbox" })}
         />
-        {v2 && (
-          <Checkbox
-            mt={"xs"}
-            label="Super Seed"
-            {...form.getInputProps("super_seeding", {
-              type: "checkbox",
-            })}
-          />
-        )}
-        <Button
-          loading={loading}
-          onClick={() => {
-            const data = findDiff(options.data!, form.values);
-            console.log(data);
-            setLoading(true);
-            setOption.mutate({
-              id: id,
-              data: data,
-            });
-          }}
-        >
-          Apply
-        </Button>
-      </Flex>
+      ))}
+      <Button
+        loading={loading}
+        disabled={!options.data}
+        onClick={() => {
+          const data = findDiff(options.data!, form.values, supported);
+          if (!Object.keys(data).length) return;
+          setLoading(true);
+          setOption.mutate({ id: id, options: data });
+        }}
+      >
+        Apply
+      </Button>
+    </Flex>
+  );
+
+  if (embedded) return content;
+
+  return (
+    <Card shadow={"sm"} radius={"sm"} mt={0} m={"md"} withBorder bg={"dark.9"}>
+      {content}
     </Card>
   );
 };

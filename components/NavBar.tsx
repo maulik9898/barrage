@@ -1,26 +1,38 @@
 import {
+  Accordion,
   ActionIcon,
+  Box,
+  Button,
   Card,
+  Group,
+  Space,
+  Text,
   TextInput,
   Tooltip,
   useMantineTheme,
 } from "@mantine/core";
 import { useDebouncedValue } from "@mantine/hooks";
-import { IconFilter, IconSearch, IconSortDescending } from "@tabler/icons";
+import { IconFilter, IconSearch, IconMagnet, IconSortDescending, IconSettings } from "@tabler/icons";
 import { Column, Table } from "@tanstack/react-table";
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 import { useMemo } from "react";
-import { NormalizedTorrent } from "../deluge";
-import { router } from "../server/trpc";
 import useTableStore from "../stores/useTableStore";
-import useTorrentStore from "../stores/useTorrentStore";
 import { trpc } from "../utils/trpc";
 import AddTorrentButton from "./AddTorrentButton";
 import Filter from "./Filter";
 import MemoizedSort from "./Sort";
 import Sort from "./Sort";
 import Statusbar from "./Statusbar";
+import TorrentOptionForm from "./TorrentOptionForm";
+import GoToClient from "./GoToClient";
+import { useAddTorrent } from "./AddTorrentButton";
+import { supportedAddOptions } from "./TorrentOptionForm";
+import useAddTorrentForm from "../utils/useAddTorrentForm";
+import useClientInfo from "../utils/useClientInfo";
+import AddTorrentModal from "./AddTorrentModal";
+
+
 
 const NavBar = () => {
   const router = useRouter();
@@ -31,20 +43,37 @@ const NavBar = () => {
     (filter.find((s) => s.id === "name")?.value as string) || ""
   );
   const [debounced] = useDebouncedValue(value, 200);
+  const [isMagnetMode, setIsMagnetMode] = useState<boolean>(false);
+  const clientInfo = useClientInfo();
+  const addTorrent = useAddTorrent();
+  const form = useAddTorrentForm(isMagnetMode);
+  const magnetinfo = trpc.torrent.preview.useMutation();
 
-  const info = trpc.deluge.getHostInfo.useMutation();
-  const setIsv2 = useTorrentStore((s) => s.setIsv2);
   useEffect(() => {
-    info.mutate();
-  }, []);
-
-  useEffect(() => {
-    if (info.data) {
-      const isv2 = info.data[0] === "2";
-      console.log(isv2);
-      setIsv2(isv2);
+    if (isMagnetMode) {
+      magnetinfo.mutate({ source: { type: "magnet", magnet: value } });
+    } else {
+      magnetinfo.reset();
     }
-  }, [info.data]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isMagnetMode, value]);
+
+  const startMagnetDownload = () => {
+    addTorrent.mutate({
+      source: { type: "magnet", magnet: value },
+      options: supportedAddOptions(
+        form.values,
+        clientInfo.data?.capabilities.addOptions
+      ),
+    });
+    setValue("");
+  };
+
+  const handleKeyPress = (event: { key: string }) => {
+    if (event.key === "Enter" && isMagnetMode) {
+      startMagnetDownload();
+    }
+  };
 
   useEffect(() => {
     setFilter((old) => [
@@ -55,6 +84,15 @@ const NavBar = () => {
       },
     ]);
   }, [debounced]);
+
+  useEffect(() => {
+      if (value.toLowerCase().startsWith("magnet:")) {
+        setIsMagnetMode(true);
+      }else{
+        setIsMagnetMode(false);
+      }
+    }, [value]);
+    
 
   return (
     <Card
@@ -70,14 +108,15 @@ const NavBar = () => {
       </Card.Section>
 
       <Card.Section
-        p={"md"}
-        sx={{
-          display: "flex",
-        }}
-      >
-        <AddTorrentButton />
-
-        <TextInput
+  p="md"
+  sx={{
+    display: "flex",
+    flexDirection: "column",
+  }}
+>
+  <Box sx={{ display: "flex" }}>
+    <AddTorrentButton />
+    <TextInput
           size="md"
           value={value}
           sx={{
@@ -86,13 +125,49 @@ const NavBar = () => {
           }}
           onChange={(event) => setValue(event.currentTarget.value)}
           styles={{ input: { background: theme.colors.dark[8] } }}
-          placeholder="Search Torrents"
-          icon={<IconSearch />}
+          placeholder="Search Torrents or Paste Magnet URL"
+          icon={isMagnetMode ? <IconMagnet /> : <IconSearch />}
+          onKeyDown={handleKeyPress}
         />
+    <Sort />
+    <Filter />
+    <GoToClient />
+  </Box>
 
-        <Sort />
-        <Filter />
-      </Card.Section>
+  {isMagnetMode && (
+    <Box pt="md">
+          <Space h={"xs"} />
+          {magnetinfo.data && (
+            <Text color={"dimmed"} weight="bold" size="xs">
+              {magnetinfo.data?.name}
+            </Text>
+          )}
+          {magnetinfo.error && (
+            <Text color={"red"} size="xs">
+              {magnetinfo.error.message}
+            </Text>
+          )}
+          <Space h={"md"} />
+          <AddTorrentModal form={form} />
+          <Space h={"md"} />
+          <Group position="right">
+            <Button
+              type="submit"
+              onClick={startMagnetDownload}
+              disabled={!value}
+              variant="light"
+              color={"blue"}
+              sx={(theme) => ({
+                borderWidth: 1,
+                borderColor: theme.colors.blue,
+              })}
+            >
+              Add
+            </Button>
+          </Group>
+        </Box>
+  )}
+</Card.Section>
     </Card>
   );
 };

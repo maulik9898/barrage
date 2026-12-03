@@ -10,7 +10,6 @@ import TorrentOption from "../../components/TorrentOption";
 import { IconFiles, IconListDetails, IconTableOptions } from "@tabler/icons";
 import { trpc } from "../../utils/trpc";
 import { useEffect } from "react";
-import useTorrentStore from "../../stores/useTorrentStore";
 
 const enum Segments {
   DETAILS = "Details",
@@ -53,17 +52,11 @@ const TorrentPage = () =>
     const { id, name } = router.query;
     const largeScreen = useMediaQuery("(min-width: 800px)");
     const [segments, setSegments] = useInputState<string>(Segments.DETAILS);
-    const setIsv2 = useTorrentStore((s) => s.setIsv2);
-    const info = trpc.deluge.getHostInfo.useMutation();
 
     const trpcContext = trpc.useContext();
 
     useEffect(() => {
-      trpcContext.deluge.getFiles.prefetch({ id: id as string });
-    }, []);
-
-    useEffect(() => {
-      info.mutate();
+      trpcContext.torrent.files.prefetch({ id: id as string });
     }, []);
 
     return (

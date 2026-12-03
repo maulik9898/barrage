@@ -13,7 +13,7 @@ const MoveStorage = ({ id, close }: { id: string; close: () => void }) => {
     },
   });
 
-  const moveStorage = trpc.deluge.moveStorage.useMutation({});
+  const moveStorage = trpc.torrent.move.useMutation({});
   return (
     <form>
       <Flex direction={"column"} gap={"md"}>

@@ -3,8 +3,8 @@ import { Accordion, Alert, Card, Flex, Skeleton } from "@mantine/core";
 import { useTimeout } from "@mantine/hooks";
 import { IconAlertCircle } from "@tabler/icons";
 import { useEffect, useMemo, useState } from "react";
-import { getFileMap } from "../utils/helper";
 import { trpc } from "../utils/trpc";
+import useClientInfo from "../utils/useClientInfo";
 import ContentDropDown from "./ContentDropDown";
 import Directory from "./Directory";
 import File from "./File";
@@ -13,7 +13,7 @@ const TorrentFiles = ({ id }: { id: string }) => {
   const [enabled, setEnabled] = useState(0);
   const { start, clear } = useTimeout(() => setEnabled(0), 5000);
 
-  const files = trpc.deluge.getFiles.useQuery(
+  const files = trpc.torrent.files.useQuery(
     { id: id },
     {
       refetchInterval: enabled,
@@ -24,40 +24,23 @@ const TorrentFiles = ({ id }: { id: string }) => {
     files.refetch();
   }, []);
 
-  const setPriority = trpc.deluge.setFilePriority.useMutation({
+  const setPriority = trpc.torrent.setFilePriorities.useMutation({
     onSuccess(data, variable) {
       setEnabled(1000);
       start();
     },
   });
 
+  const clientInfo = useClientInfo();
+  const priorities = clientInfo.data?.capabilities.filePriorities ?? [];
+
+  /** `data` holds only the changed files: file index -> priority */
   const updateFilePriority = (data: Record<number, number>) => {
-    const fileMap = getFileMap(files.data?.result.contents!);
-    const updatedMap = { ...fileMap, ...data };
-    const arr: number[] = [];
-    Object.entries(updatedMap)
-      .sort(([i, p], [i1, p1]) => parseInt(i) - parseInt(i1))
-      .forEach(([i, p]) => {
-        arr.push(p);
-      });
-    setPriority.mutate(
-      {
-        id: id,
-        priority: arr,
-      },
-      {
-        onSuccess() {
-          setPriority.mutate({
-            id: id,
-            priority: arr,
-          });
-        },
-      }
-    );
+    setPriority.mutate({ id: id, priorities: data });
   };
 
   const getFiles = useMemo(() => {
-    return Object.entries(files.data?.result.contents || {})
+    return Object.entries(files.data?.contents || {})
       .sort()
       .map(([name, c]) => {
         return c.type === "dir" ? (
@@ -76,7 +59,7 @@ const TorrentFiles = ({ id }: { id: string }) => {
           </Accordion.Item>
         );
       });
-  }, [files.data?.result.contents]);
+  }, [files.data?.contents]);
 
   if (!files.data) {
     return (
@@ -101,9 +84,11 @@ const TorrentFiles = ({ id }: { id: string }) => {
         title="Set priority using Dropdown menu"
         variant="light"
       >
-        0 - Do not download &nbsp; &nbsp; &nbsp;
-        <br /> 1 - Low &nbsp; &nbsp; &nbsp; 4 - Normal &nbsp; &nbsp; &nbsp; 5 -
-        High &nbsp; &nbsp; &nbsp; <br /> 7 - Highest priority
+        {priorities.map((p) => (
+          <span key={p.value} style={{ marginRight: 16, whiteSpace: "nowrap" }}>
+            {p.value} - {p.label}
+          </span>
+        ))}
       </Alert>
       <Accordion mt={0} m={"sm"} radius={0} variant="contained">
         {getFiles}

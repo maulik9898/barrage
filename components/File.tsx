@@ -5,7 +5,8 @@ import {
   Group, Select,
   Text
 } from "@mantine/core";
-import { Content } from "../deluge";
+import { Content } from "../client/types";
+import useClientInfo from "../utils/useClientInfo";
 import { humanFileSize } from "../utils/helper";
 
 const File = ({
@@ -17,6 +18,10 @@ const File = ({
   content: Content;
   onChange: (data: Record<number, number>) => void;
 }) => {
+  const clientInfo = useClientInfo();
+  const priorityValues = (clientInfo.data?.capabilities.filePriorities ?? []).map(
+    (p) => p.value.toString()
+  );
   return (
     <Card
       withBorder
@@ -49,7 +54,7 @@ const File = ({
                 display: "none",
               },
             })}
-            data={["0", "1", "4", "5", "7"]}
+            data={priorityValues}
           />
           <Flex ta={"center"} ml={"sm"} direction={"column"}>
             <Text

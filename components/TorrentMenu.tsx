@@ -1,5 +1,5 @@
-import { ActionIcon, Menu, Modal } from "@mantine/core";
-import { openContextModal } from "@mantine/modals";
+import { ActionIcon, Menu, Modal, Text } from "@mantine/core";
+import { openContextModal, openModal } from "@mantine/modals";
 import {
   IconChevronDown,
   IconChevronRight,
@@ -20,6 +20,7 @@ import {
 } from "@tabler/icons";
 import { memo, useEffect, useState } from "react";
 import { trpc } from "../utils/trpc";
+import useClientInfo from "../utils/useClientInfo";
 import Label from "./Label";
 import MoveStorage from "./MoveStorage";
 import Options from "./Options";
@@ -27,42 +28,31 @@ import Options from "./Options";
 const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
   const [opened, setOpened] = useState(false);
   const [openedMove, setOpenedMove] = useState(false);
-  const top = trpc.deluge.queueTop.useMutation({
+  const clientInfo = useClientInfo();
+  const queue = trpc.torrent.queue.useMutation({
     onSuccess() {
       refetch();
     },
-  });
-  const up = trpc.deluge.queueUp.useMutation({
-    onSuccess() {
-      refetch();
+    onError(error) {
+      openModal({ centered: true, title: "Queue", children: <Text size="sm">{error.message}</Text> });
     },
   });
-  const down = trpc.deluge.queueDown.useMutation({
-    onSuccess() {
-      refetch();
-    },
-  });
-  const bottom = trpc.deluge.queueBottom.useMutation({
-    onSuccess() {
-      refetch();
-    },
-  });
-  const pauseTorrent = trpc.deluge.pause.useMutation({
+  const pauseTorrent = trpc.torrent.pause.useMutation({
     onSuccess: () => {
       refetch();
     },
   });
-  const resumeTorrent = trpc.deluge.resume.useMutation({
+  const resumeTorrent = trpc.torrent.resume.useMutation({
     onSuccess: () => {
       refetch();
     },
   });
-  const deleteTorrent = trpc.deluge.delete.useMutation({
+  const deleteTorrent = trpc.torrent.remove.useMutation({
     onSuccess: () => {
       refetch();
     },
   });
-  const forceRecheck = trpc.deluge.forceRecheck.useMutation({
+  const forceRecheck = trpc.torrent.recheck.useMutation({
     onSuccess: () => {
       refetch();
     },
@@ -111,7 +101,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
               openContextModal({
                 centered: true,
                 modal: "labelModel",
-                title: "Set Label",
+                title: clientInfo.data?.client === "qbittorrent" ? "Set Category" : "Set Label",
                 innerProps: {
                   id: id,
                   refetch: refetch,
@@ -120,7 +110,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
             }}
             icon={<IconTag size={14} />}
           >
-            Label
+            {clientInfo.data?.client === "qbittorrent" ? "Category" : "Label"}
           </Menu.Item>
           <Menu.Divider />
           <Menu.Item
@@ -133,6 +123,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
           </Menu.Item>
           <Menu.Divider />
 
+          {clientInfo.data?.capabilities.queue !== false && (
           <Menu position="left-start" withinPortal withArrow>
             <Menu.Target>
               <Menu.Item
@@ -146,7 +137,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
             <Menu.Dropdown>
               <Menu.Item
                 onClick={() => {
-                  top.mutate({ id });
+                  queue.mutate({ id, direction: "top" });
                 }}
                 icon={<IconChevronsUp size={14} />}
               >
@@ -154,7 +145,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
               </Menu.Item>
               <Menu.Item
                 onClick={() => {
-                  up.mutate({ id });
+                  queue.mutate({ id, direction: "up" });
                 }}
                 icon={<IconChevronUp size={14} />}
               >
@@ -162,7 +153,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
               </Menu.Item>
               <Menu.Item
                 onClick={() => {
-                  down.mutate({ id });
+                  queue.mutate({ id, direction: "down" });
                 }}
                 icon={<IconChevronDown size={14} />}
               >
@@ -170,7 +161,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
               </Menu.Item>
               <Menu.Item
                 onClick={() => {
-                  bottom.mutate({ id });
+                  queue.mutate({ id, direction: "bottom" });
                 }}
                 icon={<IconChevronsDown size={14} />}
               >
@@ -178,6 +169,7 @@ const TorrentMenu = ({ id, refetch }: { id: string; refetch: () => void }) => {
               </Menu.Item>
             </Menu.Dropdown>
           </Menu>
+          )}
           <Menu.Divider />
           <Menu.Item
             onClick={() => {

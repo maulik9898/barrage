@@ -34,7 +34,7 @@ import {
 import { useRouter } from "next/router";
 import React, { useEffect, useState } from "react";
 import { useMemo } from "react";
-import { NormalizedTorrent } from "../deluge";
+import { NormalizedTorrent } from "../client/types";
 import useTableStore from "../stores/useTableStore";
 import useTorrentStore from "../stores/useTorrentStore";
 import { trpc } from "../utils/trpc";
@@ -132,10 +132,10 @@ const TorrentList = () => {
   const largeScreen = useMediaQuery("(min-width: 800px)");
 
   const [data, setData] = useState<NormalizedTorrent[]>([]);
-  const torrents = trpc.deluge.allData.useQuery(undefined, {
+  const torrents = trpc.torrent.list.useQuery(undefined, {
     refetchInterval: 1500,
     onSuccess(data) {
-      setStats(data.raw.result.stats);
+      setStats(data.stats);
     },
   });
 
@@ -146,10 +146,10 @@ const TorrentList = () => {
   }, [torrents.data?.labels]);
 
   useEffect(() => {
-    if (torrents.data?.state) {
-      setState(torrents.data.state);
+    if (torrents.data?.stateCounts) {
+      setState(torrents.data.stateCounts);
     }
-  }, [torrents.data?.state]);
+  }, [torrents.data?.stateCounts]);
 
   const torrentTable = useReactTable({
     data,

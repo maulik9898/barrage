@@ -1,4 +1,4 @@
-import { TorrentState } from "../deluge/types";
+import { TorrentState } from "../client/types";
 import { ActionIcon, Menu } from "@mantine/core";
 import {
   IconDeviceSdCard, IconPlayerPause,
@@ -16,17 +16,17 @@ const TorrentButtons = ({
   state: TorrentState;
   refetch: () => void;
 }) => {
-  const pauseTorrent = trpc.deluge.pause.useMutation({
+  const pauseTorrent = trpc.torrent.pause.useMutation({
     onSuccess: () => {
       refetch();
     },
   });
-  const resumeTorrent = trpc.deluge.resume.useMutation({
+  const resumeTorrent = trpc.torrent.resume.useMutation({
     onSuccess: () => {
       refetch();
     },
   });
-  const deleteTorrent = trpc.deluge.delete.useMutation({
+  const deleteTorrent = trpc.torrent.remove.useMutation({
     onSuccess: () => {
       refetch();
     },

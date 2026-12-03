@@ -1,148 +1,102 @@
 import { TextInput, Checkbox, Grid, NumberInput, Radio } from "@mantine/core";
-import { UseFormReturnType } from "@mantine/form";
 import React from "react";
-import { ConfigValues } from "../deluge";
-import useTorrentStore from "../stores/useTorrentStore";
+import { AddTorrentOptions } from "../client/types";
+import { AddTorrentForm } from "../utils/useAddTorrentForm";
+import useClientInfo from "../utils/useClientInfo";
 
-const TorrentOptionForm = ({
-  form,
-}: {
-  form: UseFormReturnType<ConfigValues, (values: ConfigValues) => ConfigValues>;
-}) => {
-  const v2 = useTorrentStore((s) => s.isv2);
+const NUMBER_FIELDS: Array<[keyof AddTorrentOptions, string]> = [
+  ["maxConnections", "Max Connection"],
+  ["maxUploadSlots", "Max Upload Slots"],
+  ["downloadLimit", "Max DL Speed (KiB/s)"],
+  ["uploadLimit", "Max UP Speed (KiB/s)"],
+];
+
+const CHECKBOX_FIELDS: Array<[keyof AddTorrentOptions, string]> = [
+  ["sequentialDownload", "Sequential Download"],
+  ["paused", "Add In Paused State"],
+  ["preAllocate", "Preallocate Disk Space"],
+  ["superSeeding", "Super Seed"],
+  ["prioritizeFirstLast", "Prioritize First/Last Pieces"],
+];
+
+/** Add-torrent options; shows only what the connected client supports. */
+const TorrentOptionForm = ({ form }: { form: AddTorrentForm }) => {
+  const clientInfo = useClientInfo();
+  const supported = new Set(clientInfo.data?.capabilities.addOptions ?? []);
+  const numbers = NUMBER_FIELDS.filter(([key]) => supported.has(key));
+  const checkboxes = CHECKBOX_FIELDS.filter(([key]) => supported.has(key));
+
   return (
     <>
-      <TextInput
-        label="Download Location"
-        {...form.getInputProps("download_location")}
-      />
-      <Checkbox
-        mt={"md"}
-        size={"sm"}
-        {...form.getInputProps("move_completed", {
-          type: "checkbox",
-        })}
-        label={"Move Completed"}
-      />
-      <TextInput
-        disabled={!form.values.move_completed}
-        label="Move Completed Location"
-        {...form.getInputProps("move_completed_path")}
-      />
-      <Grid grow mt={"xs"} gutter={"sm"} columns={2}>
-        <Grid.Col span={1}>
-          <NumberInput
-            size="xs"
-            min={-1}
-            label={"Max Connection"}
-            {...form.getInputProps("max_connections_per_torrent")}
-          />
-        </Grid.Col>
-        <Grid.Col span={1}>
-          <NumberInput
-            size="xs"
-            min={-1}
-            label={"Max Upload Slots"}
-            {...form.getInputProps("max_upload_slots_per_torrent")}
-          />
-        </Grid.Col>
-        <Grid.Col span={1}>
-          <NumberInput
-            size="xs"
-            min={-1}
-            label={"Max DL Speed"}
-            {...form.getInputProps("max_download_speed_per_torrent")}
-          />
-        </Grid.Col>
-        <Grid.Col span={1}>
-          <NumberInput
-            size="xs"
-            min={-1}
-            label={"Max UP Speed"}
-            {...form.getInputProps("max_upload_speed_per_torrent")}
-          />
-        </Grid.Col>
-      </Grid>
-      {v2 ? (
-        <Grid grow columns={2} align={"center"} justify={"left"} gutter={"sm"}>
-          <Grid.Col span={1}>
-            <Checkbox
-              mt={"xs"}
-              label="Sequential Download"
-              {...form.getInputProps("sequential_download", {
-                type: "checkbox",
-              })}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <Checkbox
-              mt={"xs"}
-              label="Add In Paused State"
-              {...form.getInputProps("add_paused", {
-                type: "checkbox",
-              })}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <Checkbox
-              mt={"xs"}
-              label="Preallocate Disk Space"
-              {...form.getInputProps("pre_allocate_storage", {
-                type: "checkbox",
-              })}
-            />
-          </Grid.Col>
-
-          <Grid.Col span={1}>
-            <Checkbox
-              mt={"xs"}
-              label="Super Seed"
-              {...form.getInputProps("super_seeding", {
-                type: "checkbox",
-              })}
-            />
-          </Grid.Col>
-          <Grid.Col span={1}>
-            <Checkbox
-              mt={"xs"}
-              label="Prioritize First/Last Pieces"
-              {...form.getInputProps("prioritize_first_last_pieces", {
-                type: "checkbox",
-              })}
-            />
-          </Grid.Col>
-        </Grid>
-      ) : (
+      {supported.has("savePath") && (
+        <TextInput label="Download Location" {...form.getInputProps("savePath")} />
+      )}
+      {supported.has("moveCompleted") && (
         <>
-          <Radio.Group
-            mt={"xs"}
-            label="Allocation"
-            value={form.values.compact_allocation ? "true" : "false"}
-            onChange={(value) => {
-              form.setFieldValue("compact_allocation", value === "true");
-            }}
-          >
-            <Radio value={"false"} label="Full" />
-            <Radio value={"true"} label="Compact" />
-          </Radio.Group>
           <Checkbox
-            mt={"xs"}
-            label="Add In Paused State"
-            {...form.getInputProps("add_paused", {
-              type: "checkbox",
-            })}
+            mt={"md"}
+            size={"sm"}
+            {...form.getInputProps("moveCompleted", { type: "checkbox" })}
+            label={"Move Completed"}
           />
-          <Checkbox
-            mt={"xs"}
-            label="Prioritize First/Last Pieces"
-            {...form.getInputProps("prioritize_first_last_pieces", {
-              type: "checkbox",
-            })}
+          <TextInput
+            disabled={!form.values.moveCompleted}
+            label="Move Completed Location"
+            {...form.getInputProps("moveCompletedPath")}
           />
         </>
       )}
+      {numbers.length > 0 && (
+        <Grid grow mt={"xs"} gutter={"sm"} columns={2}>
+          {numbers.map(([key, label]) => (
+            <Grid.Col span={1} key={key}>
+              <NumberInput
+                size="xs"
+                min={-1}
+                label={label}
+                {...form.getInputProps(key)}
+              />
+            </Grid.Col>
+          ))}
+        </Grid>
+      )}
+      {supported.has("compactAllocation") && (
+        <Radio.Group
+          mt={"xs"}
+          label="Allocation"
+          value={form.values.compactAllocation ? "true" : "false"}
+          onChange={(value) => {
+            form.setFieldValue("compactAllocation", value === "true");
+          }}
+        >
+          <Radio value={"false"} label="Full" />
+          <Radio value={"true"} label="Compact" />
+        </Radio.Group>
+      )}
+      <Grid grow columns={2} align={"center"} justify={"left"} gutter={"sm"}>
+        {checkboxes.map(([key, label]) => (
+          <Grid.Col span={1} key={key}>
+            <Checkbox
+              mt={"xs"}
+              label={label}
+              {...form.getInputProps(key, { type: "checkbox" })}
+            />
+          </Grid.Col>
+        ))}
+      </Grid>
     </>
   );
 };
+
+/** Only the options the client supports, so unsupported defaults are never sent. */
+export function supportedAddOptions(
+  values: AddTorrentOptions,
+  supported: Array<keyof AddTorrentOptions> | undefined
+): Partial<AddTorrentOptions> {
+  if (!supported) return {};
+  return Object.fromEntries(
+    supported.map((key) => [key, values[key]])
+  ) as Partial<AddTorrentOptions>;
+}
 
 export default TorrentOptionForm;

@@ -9,18 +9,16 @@ import { trpc } from "../utils/trpc";
 const GlobalDown = () => {
   const stats = useTorrentStore((s) => s.stats);
   const [opened, setOpened] = useState(false);
-  const setGlobalDown = trpc.deluge.setGlobalConfig.useMutation();
-  const [numberValue, setNumberValue] = useInputState(stats.max_download);
+  const setGlobalDown = trpc.torrent.setGlobalLimits.useMutation();
+  const [numberValue, setNumberValue] = useInputState(stats.downloadLimit);
 
   useEffect(() => {
-    setNumberValue(stats.max_download);
-  }, [stats.max_download]);
+    setNumberValue(stats.downloadLimit);
+  }, [stats.downloadLimit]);
 
   const handleItem = (limit: number) => {
     setGlobalDown.mutate({
-      data: {
-        max_download_speed: limit,
-      },
+      downloadLimit: limit,
     });
   };
   return (
@@ -33,7 +31,7 @@ const GlobalDown = () => {
         <NumberInput
           value={numberValue}
           onChange={setNumberValue}
-          defaultValue={stats.max_download}
+          defaultValue={stats.downloadLimit}
           label="Download Limit (KiB/s)"
           min={-1}
         />
@@ -85,9 +83,9 @@ const GlobalDown = () => {
             })}
             variant="default"
           >
-            {`${humanFileSize(stats.download_rate)}/s ${
-              stats.max_download !== -1
-                ? "(" + humanFileSize(stats.max_download * 1024) + "/s)"
+            {`${humanFileSize(stats.downloadRate)}/s ${
+              stats.downloadLimit !== -1
+                ? "(" + humanFileSize(stats.downloadLimit * 1024) + "/s)"
                 : ""
             }`}
           </Button>

@@ -14,7 +14,7 @@ const Label = ({
   const forceUpdate = useForceUpdate();
   const labels = useTorrentStore((state) => state.lables);
   const [err, setErr] = useState("");
-  const setLabel = trpc.deluge.setLabel.useMutation({
+  const setLabel = trpc.torrent.setLabel.useMutation({
     onSuccess() {
       innerProps.refetch();
     },
@@ -24,7 +24,7 @@ const Label = ({
       }
     },
   });
-  const createLabel = trpc.deluge.addLabel.useMutation({
+  const createLabel = trpc.torrent.createLabel.useMutation({
     onSuccess(data, variables, context) {
       setLabel.mutate({
         id: innerProps.id,
